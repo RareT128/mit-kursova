@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Гаманець — облік витрат</title>
+<style>
+  :root {
+    --bg: #f4f6f5; --card: #fff; --ink: #1d2b27; --muted: #6b7a75; --line: #e1e7e4;
+    --accent: #1f8a70; --accent-d: #176b57; --danger: #c0392b; --warn: #b9770e;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  header { background: var(--accent); color: #fff; padding: 14px 20px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 20px; flex: 1; }
+  header .ver { font-size: 12px; opacity: .85; }
+  main { max-width: 980px; margin: 0 auto; padding: 18px 16px 50px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; margin-bottom: 16px; }
+  .card h2 { margin: 0 0 12px; font-size: 16px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; }
+  label { display: flex; flex-direction: column; font-size: 12px; color: var(--muted); gap: 3px; flex: 1; min-width: 120px; }
+  input, select, button { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); }
+  input:focus, select:focus { outline: 2px solid #a9dccd; border-color: var(--accent); }
+  button { cursor: pointer; background: var(--accent); color: #fff; border: 0; font-weight: 600; }
+  button:hover { background: var(--accent-d); }
+  button.ghost { background: transparent; color: var(--accent); border: 1px solid var(--line); }
+  button.ghost:hover { background: #eef6f3; }
+  button.del { background: transparent; color: var(--danger); border: 1px solid var(--line); padding: 4px 9px; }
+  button.del:hover { background: #fbeceb; }
+  nav { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
+  nav button { background: #fff; color: var(--ink); border: 1px solid var(--line); }
+  nav button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); font-size: 14px; }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .03em; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .msg { padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; display: none; }
+  .msg.err { display: block; background: #fbeceb; color: var(--danger); }
+  .msg.warn { display: block; background: #fdf3e0; color: var(--warn); }
+  .msg.ok { display: block; background: #e6f4ef; color: var(--accent-d); }
+  .muted { color: var(--muted); }
+  .big { font-size: 28px; font-weight: 700; }
+  .bar { height: 8px; background: #e6f4ef; border-radius: 4px; overflow: hidden; margin-top: 4px; }
+  .bar > i { display: block; height: 100%; background: var(--accent); }
+  .hidden { display: none; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 700px) { .grid2 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Гаманець <span class="muted" style="color:#d6efe7;font-weight:400;font-size:14px">облік витрат</span></h1>
+  <span class="ver" id="ver"></span>
+</header>
+
+<main>
+  <div class="card">
+    <h2>Підключення до API</h2>
+    <div class="row">
+      <label>Адреса API (BASE URL)<input id="base" placeholder="https://api.vasyl-polishchuk.politechlinux.webuniverseua.com/kursova"></label>
+      <label>Ключ API (X-API-Key)<input id="key" type="password" placeholder="wk_..." autocomplete="off"></label>
+      <button id="save">Зберегти й оновити</button>
+    </div>
+    <p class="muted" style="margin:8px 0 0;font-size:12px">Ключ зберігається лише в localStorage цього браузера. Створити ключ: <code>python3 app.py create-key &lt;ім'я&gt;</code> на сервері.</p>
+  </div>
+
+  <div id="msg" class="msg"></div>
+
+  <nav id="tabs">
+    <button data-tab="expenses" class="on">Витрати</button>
+    <button data-tab="categories">Категорії</button>
+    <button data-tab="stats">Статистика</button>
+    <button data-tab="rates">Курси й конвертер</button>
+    <button data-tab="logs">Журнал запитів</button>
+  </nav>
+
+  <!-- ВИТРАТИ -->
+  <section id="tab-expenses">
+    <div class="card">
+      <h2>Нова витрата</h2>
+      <form id="expForm" class="row">
+        <label>Сума<input name="amount" type="number" step="0.01" min="0.01" required></label>
+        <label>Валюта<input name="currency" value="UAH" maxlength="3" required style="text-transform:uppercase"></label>
+        <label>Категорія<select name="category_id"></select></label>
+        <label>Дата<input name="date" type="date" required></label>
+        <label style="flex:2">Нотатка<input name="note" maxlength="500"></label>
+        <button>Додати</button>
+      </form>
+    </div>
+    <div class="card">
+      <h2>Мої витрати</h2>
+      <form id="filterForm" class="row" style="margin-bottom:12px">
+        <label>Від<input name="from" type="date"></label>
+        <label>До<input name="to" type="date"></label>
+        <label>Категорія<select name="category_id"></select></label>
+        <button class="ghost" type="submit">Фільтрувати</button>
+        <button class="ghost" type="reset" id="filterReset">Скинути</button>
+      </form>
+      <table>
+        <thead><tr><th>Дата</th><th>Категорія</th><th>Нотатка</th><th class="num">Сума</th><th></th></tr></thead>
+        <tbody id="expBody"></tbody>
+      </table>
+      <p class="muted" id="expTotal"></p>
+    </div>
+  </section>
+
+  <!-- КАТЕГОРІЇ -->
+  <section id="tab-categories" class="hidden">
+    <div class="card">
+      <h2>Категорії</h2>
+      <form id="catForm" class="row" style="margin-bottom:12px">
+        <label>Нова категорія<input name="name" maxlength="50" required></label>
+        <button>Додати</button>
+      </form>
+      <table><tbody id="catBody"></tbody></table>
+    </div>
+  </section>
+
+  <!-- СТАТИСТИКА -->
+  <section id="tab-stats" class="hidden">
+    <div class="card">
+      <h2>Статистика у гривні</h2>
+      <form id="statForm" class="row" style="margin-bottom:12px">
+        <label>Від<input name="from" type="date"></label>
+        <label>До<input name="to" type="date"></label>
+        <button>Порахувати</button>
+      </form>
+      <div class="big" id="statTotal">—</div>
+      <div class="muted" id="statNote"></div>
+    </div>
+    <div class="grid2">
+      <div class="card"><h2>За категоріями</h2><div id="statCat"></div></div>
+      <div class="card"><h2>За місяцями</h2><div id="statMonth"></div></div>
+    </div>
+  </section>
+
+  <!-- КУРСИ -->
+  <section id="tab-rates" class="hidden">
+    <div class="card">
+      <h2>Конвертер валют (курси НБУ)</h2>
+      <form id="convForm" class="row">
+        <label>Сума<input name="amount" type="number" step="0.01" min="0" value="100" required></label>
+        <label>З<input name="from" value="USD" maxlength="3" required style="text-transform:uppercase"></label>
+        <label>У<input name="to" value="UAH" maxlength="3" required style="text-transform:uppercase"></label>
+        <button>Конвертувати</button>
+      </form>
+      <div class="big" id="convRes" style="margin-top:10px"></div>
+    </div>
+    <div class="card">
+      <h2>Курси до гривні</h2>
+      <div class="muted" id="rateInfo"></div>
+      <table>
+        <thead><tr><th>Код</th><th>Назва</th><th class="num">Курс, UAH</th></tr></thead>
+        <tbody id="rateBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ЖУРНАЛ -->
+  <section id="tab-logs" class="hidden">
+    <div class="card">
+      <h2>Останні запити з мого ключа</h2>
+      <table>
+        <thead><tr><th>Час (UTC)</th><th>Метод</th><th>Шлях</th><th class="num">Статус</th></tr></thead>
+        <tbody id="logBody"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<script>
+"use strict";
+// ---------- налаштування ----------
+// Типова адреса API: якщо сторінку віддає сам API (/ або /kursova/) — та сама адреса;
+// якщо файл відкрито з диска — локальний сервер.
+function defaultBase() {
+  if (location.protocol === "file:") return "http://127.0.0.1:5001";
+  return location.origin + location.pathname.replace(/[^/]*$/, "").replace(/\/$/, "");
+}
+const $ = (s, r = document) => r.querySelector(s);
+const state = { base: localStorage.getItem("g_base") || defaultBase(), key: localStorage.getItem("g_key") || "", cats: [] };
+$("#base").value = state.base;
+$("#key").value = state.key;
+
+function show(kind, text) {
+  const m = $("#msg"); m.className = "msg " + kind; m.textContent = text;
+  if (!text) m.className = "msg";
+}
+
+// ---------- запити до API ----------
+async function api(method, path, body) {
+  const opts = { method, headers: { "X-API-Key": state.key } };
+  if (body !== undefined) { opts.headers["Content-Type"] = "application/json"; opts.body = JSON.stringify(body); }
+  let r;
+  try { r = await fetch(state.base.replace(/\/$/, "") + path, opts); }
+  catch (e) { throw new Error("Немає зв'язку з API (" + state.base + ")"); }
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    let msg = data.error || ("Помилка " + r.status);
+    if (r.status === 401) msg = "Ключ API відсутній або невірний — вкажіть його вгорі.";
+    if (r.status === 429) msg = "Забагато запитів. Повторіть через " + (r.headers.get("Retry-After") || "?") + " с.";
+    if (r.status === 503) msg = "Зовнішнє джерело (НБУ) недоступне: " + msg;
+    throw new Error(msg);
+  }
+  return data;
+}
+const qs = o => { const p = new URLSearchParams(); for (const k in o) if (o[k]) p.set(k, o[k]); const s = p.toString(); return s ? "?" + s : ""; };
+async function run(fn) { try { show("", ""); await fn(); } catch (e) { show("err", e.message); } }
+
+// ---------- допоміжне ----------
+function el(tag, props = {}, ...kids) {
+  const n = document.createElement(tag);
+  for (const k in props) { if (k === "class") n.className = props[k]; else if (k.startsWith("on")) n.addEventListener(k.slice(2), props[k]); else n.setAttribute(k, props[k]); }
+  for (const c of kids) n.append(c);
+  return n;
+}
+const fmt = n => Number(n).toLocaleString("uk-UA", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const catName = id => (state.cats.find(c => c.id === id) || {}).name || "—";
+function fillCatSelects() {
+  for (const sel of document.querySelectorAll("select[name=category_id]")) {
+    const cur = sel.value; sel.replaceChildren(el("option", { value: "" }, sel.closest("#filterForm") ? "Усі" : "Без категорії"));
+    for (const c of state.cats) sel.append(el("option", { value: c.id }, c.name));
+    sel.value = cur;
+  }
+}
+function bars(box, items, labelKey) {
+  box.replaceChildren();
+  if (!items.length) { box.append(el("span", { class: "muted" }, "Немає даних")); return; }
+  const max = Math.max(...items.map(i => i.total));
+  for (const i of items) box.append(el("div", { style: "margin-bottom:10px" },
+    el("div", { style: "display:flex;justify-content:space-between" }, el("span", {}, i[labelKey]), el("b", {}, fmt(i.total) + " ₴")),
+    el("div", { class: "bar" }, el("i", { style: "width:" + (max ? i.total / max * 100 : 0) + "%" }))));
+}
+
+// ---------- вкладки ----------
+const loaders = { expenses: loadExpenses, categories: loadCategories, stats: loadStats, rates: loadRates, logs: loadLogs };
+let current = "expenses";
+$("#tabs").addEventListener("click", e => {
+  const t = e.target.dataset.tab; if (!t) return;
+  current = t;
+  for (const b of $("#tabs").children) b.classList.toggle("on", b.dataset.tab === t);
+  for (const s of document.querySelectorAll("main > section")) s.classList.toggle("hidden", s.id !== "tab-" + t);
+  run(loaders[t]);
+});
+
+// ---------- категорії ----------
+async function loadCats() { state.cats = (await api("GET", "/categories")).items; fillCatSelects(); }
+async function loadCategories() {
+  await loadCats();
+  const body = $("#catBody"); body.replaceChildren();
+  for (const c of state.cats) body.append(el("tr", {}, el("td", {}, c.name),
+    el("td", { class: "num" },
+      el("button", { class: "ghost", onclick: () => run(async () => { const n = prompt("Нова назва:", c.name); if (n) { await api("PUT", "/categories/" + c.id, { name: n }); await loadCategories(); } }) }, "Перейменувати"), " ",
+      el("button", { class: "del", onclick: () => run(async () => { if (confirm("Видалити «" + c.name + "»? Витрати лишаться без категорії.")) { await api("DELETE", "/categories/" + c.id); await loadCategories(); } }) }, "Видалити"))));
+  if (!state.cats.length) body.append(el("tr", {}, el("td", { class: "muted" }, "Категорій ще немає")));
+}
+$("#catForm").addEventListener("submit", e => { e.preventDefault(); run(async () => { await api("POST", "/categories", { name: e.target.name.value }); e.target.reset(); await loadCategories(); }); });
+
+// ---------- витрати ----------
+async function loadExpenses() {
+  await loadCats();
+  const f = $("#filterForm");
+  const d = await api("GET", "/expenses" + qs({ from: f.from.value, to: f.to.value, category_id: f.category_id.value, limit: 200 }));
+  const body = $("#expBody"); body.replaceChildren();
+  for (const x of d.items) body.append(el("tr", {},
+    el("td", {}, x.date), el("td", {}, catName(x.category_id)), el("td", {}, x.note),
+    el("td", { class: "num" }, fmt(x.amount) + " " + x.currency),
+    el("td", { class: "num" }, el("button", { class: "del", onclick: () => run(async () => { if (confirm("Видалити витрату?")) { await api("DELETE", "/expenses/" + x.id); await loadExpenses(); } }) }, "✕"))));
+  if (!d.items.length) body.append(el("tr", {}, el("td", { colspan: 5, class: "muted" }, "Витрат не знайдено")));
+  $("#expTotal").textContent = "Усього записів: " + d.total;
+}
+$("#expForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const f = e.target;
+  run(async () => {
+    await api("POST", "/expenses", { amount: parseFloat(f.amount.value), currency: f.currency.value.toUpperCase(), date: f.date.value,
+      category_id: f.category_id.value ? parseInt(f.category_id.value) : null, note: f.note.value });
+    f.amount.value = ""; f.note.value = "";
+    show("ok", "Витрату додано"); await loadExpenses();
+  });
+});
+$("#filterForm").addEventListener("submit", e => { e.preventDefault(); run(loadExpenses); });
+$("#filterForm").addEventListener("reset", () => setTimeout(() => run(loadExpenses)));
+
+// ---------- статистика ----------
+async function loadStats() {
+  const f = $("#statForm");
+  const d = await api("GET", "/stats" + qs({ from: f.from.value, to: f.to.value }));
+  $("#statTotal").textContent = fmt(d.total) + " ₴";
+  let note = "Записів: " + d.count;
+  if (d.rates_stale) { note += " · курси НБУ застарілі (НБУ недоступний, використано кеш)"; show("warn", "НБУ недоступний — суми пораховано за збереженими курсами."); }
+  if (d.unconverted_currencies.length) note += " · без курсу: " + d.unconverted_currencies.join(", ");
+  $("#statNote").textContent = note;
+  bars($("#statCat"), d.by_category, "category");
+  bars($("#statMonth"), d.by_month, "month");
+}
+$("#statForm").addEventListener("submit", e => { e.preventDefault(); run(loadStats); });
+
+// ---------- курси ----------
+async function loadRates() {
+  const d = await api("GET", "/rates");
+  $("#rateInfo").textContent = "Оновлено: " + d.fetched_at + (d.stale ? " (застарілий кеш — НБУ недоступний)" : "");
+  if (d.stale) show("warn", "НБУ недоступний — показано збережені курси.");
+  const body = $("#rateBody"); body.replaceChildren();
+  for (const r of d.rates) body.append(el("tr", {}, el("td", {}, el("b", {}, r.code)), el("td", {}, r.name), el("td", { class: "num" }, r.rate.toLocaleString("uk-UA", { maximumFractionDigits: 4 }))));
+}
+$("#convForm").addEventListener("submit", e => {
+  e.preventDefault(); const f = e.target;
+  run(async () => {
+    const d = await api("GET", "/convert" + qs({ amount: f.amount.value, from: f.from.value, to: f.to.value }));
+    $("#convRes").textContent = fmt(d.amount) + " " + d.from + " = " + fmt(d.result) + " " + d.to;
+    if (d.stale) show("warn", "Курс із застарілого кешу (НБУ недоступний).");
+  });
+});
+
+// ---------- журнал ----------
+async function loadLogs() {
+  const d = await api("GET", "/logs?limit=50");
+  const body = $("#logBody"); body.replaceChildren();
+  for (const l of d.items) body.append(el("tr", {}, el("td", {}, l.ts.replace("T", " ").replace("+00:00", "")), el("td", {}, l.method), el("td", {}, l.path), el("td", { class: "num" }, String(l.status))));
+}
+
+// ---------- старт ----------
+$("#save").addEventListener("click", () => {
+  state.base = $("#base").value.trim().replace(/\/$/, ""); state.key = $("#key").value.trim();
+  localStorage.setItem("g_base", state.base); localStorage.setItem("g_key", state.key);
+  init();
+});
+async function init() {
+  fetch(state.base + "/version").then(r => r.json()).then(v => { $("#ver").textContent = "API v" + v.version + " · " + v.git_commit; }).catch(() => { $("#ver").textContent = "API недоступне"; });
+  if (!state.key) { show("warn", "Введіть ключ API, щоб почати."); return; }
+  run(loaders[current]);
+}
+$("#expForm").date.value = new Date().toISOString().slice(0, 10);
+init();
+</script>
+</body>
+</html>
