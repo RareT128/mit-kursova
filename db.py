@@ -3,6 +3,13 @@ import sqlite3
 from contextlib import closing
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS api_keys (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    name       TEXT NOT NULL,
+    key_hash   TEXT NOT NULL UNIQUE,   -- SHA-256 від ключа; сам ключ не зберігається
+    created_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS categories (
     id    INTEGER PRIMARY KEY AUTOINCREMENT,
     owner INTEGER NOT NULL,

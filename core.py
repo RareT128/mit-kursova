@@ -33,6 +33,7 @@ class Ctx:
     db: Any = None
     body: dict = field(default_factory=dict)
     params: dict = field(default_factory=dict)
+    headers: Any = None     # заголовки запиту
     owner: int = 0          # власник даних (id ключа API)
     key_id: Any = None
 

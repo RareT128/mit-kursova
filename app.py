@@ -9,6 +9,7 @@ import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit, parse_qs
 
+import auth
 import config
 import core
 import db
@@ -66,8 +67,11 @@ class Handler(BaseHTTPRequestHandler):
                 return
             query = {k: v[0] for k, v in parse_qs(parts.query).items()}
             route, params = core.find_route(method, path)
-            ctx = Ctx(server=self.server, method=method, path=path, query=query, params=params)
+            ctx = Ctx(server=self.server, method=method, path=path, query=query, params=params,
+                      headers=self.headers)
             ctx.db = db.connect(self.server.cfg.db_path)
+            if not route["public"]:
+                auth.authenticate(ctx)  # 401, якщо ключа немає або він хибний
             if method in ("POST", "PUT"):
                 ctx.body = self._parse_json(raw_body)
             result = route["func"](ctx)
@@ -132,8 +136,26 @@ def make_server(cfg):
     return srv
 
 
+def cli(argv, cfg):
+    """Керування ключами: create-key <name> | list-keys."""
+    db.init_db(cfg.db_path)
+    if argv[1] == "create-key":
+        if len(argv) != 3:
+            print("Використання: python3 app.py create-key <ім'я>")
+            return 2
+        key = auth.create_key(cfg.db_path, argv[2])
+        print("Новий ключ API для «%s» (показано лише один раз, збережіть його):" % argv[2])
+        print(key)
+    else:
+        for row in auth.list_keys(cfg.db_path):
+            print("%d	%s	%s" % (row["id"], row["name"], row["created_at"]))
+    return 0
+
+
 def main(argv):
     cfg = config.from_env()
+    if len(argv) >= 2 and argv[1] in ("create-key", "list-keys"):
+        return cli(argv, cfg)
     srv = make_server(cfg)
     print("Гаманець API слухає на http://%s:%d" % (cfg.host, srv.server_address[1]))
     try:
@@ -145,4 +167,4 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    main(sys.argv)
+    sys.exit(main(sys.argv))
