@@ -1,0 +1,11 @@
+# бази даних SQLite
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite3
+
+# Python
+__pycache__/
+*.pyc
+.venv/
