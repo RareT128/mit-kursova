@@ -1,0 +1,17 @@
+[Unit]
+Description=Гаманець - курсовий API-сервіс (Python, stdlib)
+After=network.target
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/home/ubuntu/kursova
+Environment=PORT=5001
+Environment=DB_PATH=/home/ubuntu/kursova/kursova.db
+Environment=RATE_LIMIT=60
+ExecStart=/usr/bin/python3 /home/ubuntu/kursova/app.py
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
