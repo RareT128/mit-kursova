@@ -10,6 +10,15 @@ CREATE TABLE IF NOT EXISTS api_keys (
     created_at TEXT NOT NULL
 );
 
+-- кеш курсів НБУ: скільки гривень коштує одна одиниця валюти
+CREATE TABLE IF NOT EXISTS rates (
+    code          TEXT PRIMARY KEY,
+    name          TEXT NOT NULL,
+    rate          REAL NOT NULL,
+    exchange_date TEXT NOT NULL,
+    fetched_at    REAL NOT NULL      -- unix-час отримання від НБУ
+);
+
 CREATE TABLE IF NOT EXISTS categories (
     id    INTEGER PRIMARY KEY AUTOINCREMENT,
     owner INTEGER NOT NULL,

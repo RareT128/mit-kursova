@@ -18,6 +18,7 @@ from core import ApiError, Ctx, Raw
 import handlers_service  # noqa: F401  (імпорт реєструє маршрути)
 import handlers_categories  # noqa: F401
 import handlers_expenses  # noqa: F401
+import handlers_money  # noqa: F401
 
 MAX_BODY = 1024 * 1024  # 1 МБ
 
