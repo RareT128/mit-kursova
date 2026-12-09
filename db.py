@@ -19,6 +19,17 @@ CREATE TABLE IF NOT EXISTS rates (
     fetched_at    REAL NOT NULL      -- unix-час отримання від НБУ
 );
 
+-- журнал запитів: хто (ключ), коли, метод, шлях, статус відповіді
+CREATE TABLE IF NOT EXISTS request_log (
+    id     INTEGER PRIMARY KEY AUTOINCREMENT,
+    key_id INTEGER NOT NULL,
+    ts     TEXT NOT NULL,
+    method TEXT NOT NULL,
+    path   TEXT NOT NULL,
+    status INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_log_key ON request_log (key_id, id);
+
 CREATE TABLE IF NOT EXISTS categories (
     id    INTEGER PRIMARY KEY AUTOINCREMENT,
     owner INTEGER NOT NULL,

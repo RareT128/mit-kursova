@@ -5,6 +5,7 @@
 """
 import json
 import sys
+from datetime import datetime, timezone
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit, parse_qs
@@ -20,6 +21,7 @@ import handlers_service  # noqa: F401  (імпорт реєструє маршр
 import handlers_categories  # noqa: F401
 import handlers_expenses  # noqa: F401
 import handlers_money  # noqa: F401
+import handlers_logs  # noqa: F401
 
 MAX_BODY = 1024 * 1024  # 1 МБ
 
@@ -92,8 +94,20 @@ class Handler(BaseHTTPRequestHandler):
             traceback.print_exc(file=sys.stderr)
         finally:
             if ctx is not None and ctx.db is not None:
+                if ctx.key_id is not None:  # логуємо лише запити з розпізнаним ключем
+                    self._log(ctx, status)
                 ctx.db.close()
         self._send(status, payload, headers)
+
+    @staticmethod
+    def _log(ctx, status):
+        try:
+            ctx.db.execute("INSERT INTO request_log (key_id, ts, method, path, status) VALUES (?, ?, ?, ?, ?)",
+                           (ctx.key_id, datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                            ctx.method, ctx.path, status))
+            ctx.db.commit()
+        except Exception:  # збій логування не повинен ламати відповідь
+            traceback.print_exc(file=sys.stderr)
 
     def _read_body(self):
         length = int(self.headers.get("Content-Length") or 0)
