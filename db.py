@@ -9,6 +9,18 @@ CREATE TABLE IF NOT EXISTS categories (
     name  TEXT NOT NULL,
     UNIQUE (owner, name)
 );
+
+CREATE TABLE IF NOT EXISTS expenses (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    owner       INTEGER NOT NULL,
+    category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
+    amount      REAL NOT NULL,
+    currency    TEXT NOT NULL DEFAULT 'UAH',
+    date        TEXT NOT NULL,
+    note        TEXT NOT NULL DEFAULT '',
+    created_at  TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_expenses_owner_date ON expenses (owner, date);
 """
 
 
