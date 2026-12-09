@@ -15,6 +15,7 @@ import core
 import db
 from core import ApiError, Ctx, Raw
 
+import ratelimit
 import handlers_service  # noqa: F401  (імпорт реєструє маршрути)
 import handlers_categories  # noqa: F401
 import handlers_expenses  # noqa: F401
@@ -73,6 +74,9 @@ class Handler(BaseHTTPRequestHandler):
             ctx.db = db.connect(self.server.cfg.db_path)
             if not route["public"]:
                 auth.authenticate(ctx)  # 401, якщо ключа немає або він хибний
+                remaining = self.server.limiter.check(ctx.key_id)  # 429, якщо перевищено ліміт
+                headers = {"X-RateLimit-Limit": str(self.server.cfg.rate_limit),
+                           "X-RateLimit-Remaining": str(remaining)}
             if method in ("POST", "PUT"):
                 ctx.body = self._parse_json(raw_body)
             result = route["func"](ctx)
@@ -82,7 +86,8 @@ class Handler(BaseHTTPRequestHandler):
                 status, payload = 200, result
             ctx.db.commit()
         except ApiError as e:
-            status, payload, headers = e.status, {"error": e.message}, dict(e.headers)
+            status, payload = e.status, {"error": e.message}
+            headers = {**headers, **e.headers}
         except Exception:
             traceback.print_exc(file=sys.stderr)
         finally:
@@ -134,6 +139,7 @@ def make_server(cfg):
     srv = ThreadingHTTPServer((cfg.host, cfg.port), Handler)
     srv.daemon_threads = True
     srv.cfg = cfg
+    srv.limiter = ratelimit.RateLimiter(cfg.rate_limit, cfg.rate_window)
     return srv
 
 

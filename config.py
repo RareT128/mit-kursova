@@ -16,6 +16,8 @@ class Config:
     nbu_url: str = "https://bank.gov.ua/NBU_Exchange/exchange_site?json"
     nbu_ttl: int = 3600              # скільки секунд курси вважаються свіжими
     nbu_timeout: float = 5.0         # короткий тайм-аут запиту до НБУ
+    rate_limit: int = 60             # макс. запитів на один ключ ...
+    rate_window: int = 60            # ... за це вікно (секунди)
 
 
 def from_env():
@@ -27,4 +29,6 @@ def from_env():
         nbu_url=os.environ.get("NBU_URL", d.nbu_url),
         nbu_ttl=int(os.environ.get("NBU_TTL", d.nbu_ttl)),
         nbu_timeout=float(os.environ.get("NBU_TIMEOUT", d.nbu_timeout)),
+        rate_limit=int(os.environ.get("RATE_LIMIT", d.rate_limit)),
+        rate_window=int(os.environ.get("RATE_WINDOW", d.rate_window)),
     )
