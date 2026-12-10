@@ -165,8 +165,11 @@ python3 -m unittest -v test_api
 ## Розгортання на сервері (Ubuntu 24.04)
 
 ```bash
+# 0. git (у мінімальному образі Ubuntu на Google Cloud його немає)
+sudo apt install -y git
+
 # 1. код (каталог містить .git, тому /version покаже коміт)
-git clone <url-репозиторію> /home/ubuntu/kursova
+git clone https://github.com/RareT128/mit-kursova.git /home/ubuntu/kursova
 cd /home/ubuntu/kursova
 
 # 2. ключ API
@@ -178,7 +181,8 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now kursova-api
 systemctl status kursova-api
 
-# 4. Nginx: вставити вміст deploy/nginx-snippet.conf у server { } для api.* і перезавантажити
+# 4. Nginx: вставити вміст deploy/nginx-snippet.conf у блок server { listen 443 ... } для api.*
+#    перед location / (там працює API лабораторної №5) і перезавантажити
 sudo nginx -t && sudo systemctl reload nginx
 
 # 5. перевірка
